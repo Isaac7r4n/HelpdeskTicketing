@@ -10,6 +10,7 @@ namespace HelpdeskTicketing.Controllers;
 [Authorize]
 public class TicketsController(ApplicationDbContext context, UserManager<IdentityUser> userManager) : Controller
 {
+    private bool IsStaff => User.IsInRole("Technician") || User.IsInRole("Admin");
     // GET /Tickets – list my tickets
     public async Task<IActionResult> Index()
     {
@@ -38,15 +39,24 @@ public class TicketsController(ApplicationDbContext context, UserManager<Identit
         return RedirectToAction(nameof(Index));
     }
 
-    // GET /Tickets/Details/5 – view one ticket (owner, or any ticket for staff)
+    // GET /Tickets/Details/5 – view one ticket with comments (owner, or any ticket for staff)
     public async Task<IActionResult> Details(int id)
     {
         var userId = userManager.GetUserId(User);
-        var isStaff = User.IsInRole("Technician") || User.IsInRole("Admin");
 
         var ticket = await context.Tickets
-            .FirstOrDefaultAsync(t => t.Id == id && (isStaff || t.CreatedById == userId));
+            .Include(t => t.Comments.OrderBy(c => c.CreatedAt))
+            .FirstOrDefaultAsync(t => t.Id == id && (IsStaff || t.CreatedById == userId));
         if (ticket == null) return NotFound();
+
+        // Hide internal notes from normal users
+        if (!IsStaff) ticket.Comments = ticket.Comments.Where(c => !c.IsInternal).ToList();
+
+        ViewBag.IsStaff = IsStaff;
+        ViewBag.AssignedTo = ticket.AssignedToId == null
+            ? "Unassigned"
+            : (await userManager.FindByIdAsync(ticket.AssignedToId))?.Email;
+
         return View(ticket);
     }
 
@@ -60,5 +70,60 @@ public class TicketsController(ApplicationDbContext context, UserManager<Identit
             .ThenBy(t => t.CreatedAt)
             .ToListAsync();
         return View(tickets);
+    }
+
+    // POST /Tickets/AssignToMe/5 – technician takes the ticket
+[HttpPost, ValidateAntiForgeryToken]
+[Authorize(Roles = "Technician,Admin")]
+public async Task<IActionResult> AssignToMe(int id)
+{
+    var ticket = await context.Tickets.FindAsync(id);
+    if (ticket == null) return NotFound();
+
+    ticket.AssignedToId = userManager.GetUserId(User);
+    if (ticket.Status == TicketStatus.Open) ticket.Status = TicketStatus.InProgress;
+
+    await context.SaveChangesAsync();
+    return RedirectToAction(nameof(Details), new { id });
+}
+
+// POST /Tickets/UpdateStatus/5 – change status, record when resolved
+[HttpPost, ValidateAntiForgeryToken]
+[Authorize(Roles = "Technician,Admin")]
+public async Task<IActionResult> UpdateStatus(int id, TicketStatus status)
+{
+    var ticket = await context.Tickets.FindAsync(id);
+    if (ticket == null) return NotFound();
+
+    ticket.Status = status;
+    ticket.ResolvedAt = status is TicketStatus.Resolved or TicketStatus.Closed
+        ? ticket.ResolvedAt ?? DateTime.UtcNow
+        : null;
+
+    await context.SaveChangesAsync();
+    return RedirectToAction(nameof(Details), new { id });
+}
+
+    // POST /Tickets/AddComment/5 – owner or staff adds a comment
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddComment(int id, string text, bool isInternal)
+    {
+        var userId = userManager.GetUserId(User);
+        var ticket = await context.Tickets
+            .FirstOrDefaultAsync(t => t.Id == id && (IsStaff || t.CreatedById == userId));
+        if (ticket == null) return NotFound();
+
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            context.Comments.Add(new Comment
+            {
+                TicketId = id,
+                Text = text.Trim(),
+                AuthorEmail = User.Identity!.Name!,
+                IsInternal = IsStaff && isInternal   // users can't post internal notes
+            });
+            await context.SaveChangesAsync();
+        }
+        return RedirectToAction(nameof(Details), new { id });
     }
 }

@@ -25,4 +25,6 @@ public class Ticket
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? ResolvedAt { get; set; }
+
+    public List<Comment> Comments { get; set; } = new();
 }
