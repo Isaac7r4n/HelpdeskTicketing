@@ -1,0 +1,30 @@
+@model IEnumerable<Ticket>
+@{ ViewData["Title"] = "Ticket Queue"; }
+
+<h1 class="mb-3">Ticket Queue</h1>
+
+@if (!Model.Any())
+{
+    <p>No open tickets.</p>
+}
+else
+{
+    <table class="table table-hover">
+        <thead>
+            <tr><th>#</th><th>Title</th><th>Category</th><th>Priority</th><th>Status</th><th>Created</th></tr>
+        </thead>
+        <tbody>
+        @foreach (var t in Model)
+        {
+            <tr>
+                <td>@t.Id</td>
+                <td><a asp-action="Details" asp-route-id="@t.Id">@t.Title</a></td>
+                <td>@t.Category</td>
+                <td>@t.Priority</td>
+                <td>@t.Status</td>
+                <td>@t.CreatedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}

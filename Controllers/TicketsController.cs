@@ -38,13 +38,27 @@ public class TicketsController(ApplicationDbContext context, UserManager<Identit
         return RedirectToAction(nameof(Index));
     }
 
-    // GET /Tickets/Details/5 – view one ticket
+    // GET /Tickets/Details/5 – view one ticket (owner, or any ticket for staff)
     public async Task<IActionResult> Details(int id)
     {
         var userId = userManager.GetUserId(User);
+        var isStaff = User.IsInRole("Technician") || User.IsInRole("Admin");
+
         var ticket = await context.Tickets
-            .FirstOrDefaultAsync(t => t.Id == id && t.CreatedById == userId);
+            .FirstOrDefaultAsync(t => t.Id == id && (isStaff || t.CreatedById == userId));
         if (ticket == null) return NotFound();
         return View(ticket);
+    }
+
+    // GET /Tickets/Queue – all open tickets for technicians/admins, highest priority first
+    [Authorize(Roles = "Technician,Admin")]
+    public async Task<IActionResult> Queue()
+    {
+        var tickets = await context.Tickets
+            .Where(t => t.Status != TicketStatus.Closed)
+            .OrderByDescending(t => t.Priority)
+            .ThenBy(t => t.CreatedAt)
+            .ToListAsync();
+        return View(tickets);
     }
 }
