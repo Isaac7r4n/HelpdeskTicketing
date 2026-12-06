@@ -4,7 +4,7 @@ namespace HelpdeskTicketing.Data;
 
 public static class SeedData
 {
-    public static async Task InitialiseAsync(IServiceProvider services)
+    public static async Task InitialiseAsync (IServiceProvider services) 
     {
         var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
         var userManager = services.GetRequiredService<UserManager<IdentityUser>>();

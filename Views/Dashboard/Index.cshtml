@@ -1,0 +1,56 @@
+@model DashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+    var cards = new[]
+    {
+        ("Open", Model.OpenCount.ToString()),
+        ("In progress", Model.InProgressCount.ToString()),
+        ("Unassigned", Model.UnassignedCount.ToString()),
+        ("Resolved (7 days)", Model.ResolvedThisWeek.ToString()),
+        ("Avg resolution", Model.AvgResolutionHours is double h ? (h < 1 ? $"{h * 60:0} min" : $"{h:0.0} h") : "–")
+    };
+    var max = Math.Max(1, Model.OpenByPriority.Values.DefaultIfEmpty(0).Max());
+}
+
+<h1 class="mb-4">Dashboard</h1>
+
+<div class="row g-3 mb-4">
+    @foreach (var (label, value) in cards)
+    {
+        <div class="col">
+            <div class="card text-center h-100">
+                <div class="card-body">
+                    <div class="text-muted small">@label</div>
+                    <div class="fs-2 fw-semibold">@value</div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<div class="row g-4">
+    <div class="col-md-6">
+        <h4>Active tickets by priority</h4>
+        @foreach (var (priority, count) in Model.OpenByPriority.Reverse())
+        {
+            <div class="mb-2">
+                <div class="d-flex justify-content-between small"><span>@priority</span><span>@count</span></div>
+                <div class="progress" style="height: 10px;">
+                    <div class="progress-bar" style="width: @(count * 100 / max)%"></div>
+                </div>
+            </div>
+        }
+    </div>
+    <div class="col-md-6">
+        <h4>Technicians</h4>
+        <table class="table table-sm">
+            <thead><tr><th>Technician</th><th>Active</th><th>Resolved</th></tr></thead>
+            <tbody>
+            @foreach (var t in Model.PerTechnician)
+            {
+                <tr><td>@t.Email</td><td>@t.Active</td><td>@t.Resolved</td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
