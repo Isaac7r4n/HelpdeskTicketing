@@ -63,4 +63,33 @@
     <button class="btn btn-primary">Add comment</button>
 </form>
 
+@if (isStaff)
+{
+    var history = (List<AuditLog>)ViewBag.History;
+
+    <h4 class="mt-4">History</h4>
+    @if (!history.Any())
+    {
+        <p class="text-muted">No changes recorded yet.</p>
+    }
+    else
+    {
+        <table class="table table-sm">
+            <thead><tr><th>When</th><th>Who</th><th>Action</th><th>From</th><th>To</th></tr></thead>
+            <tbody>
+            @foreach (var h in history)
+            {
+                <tr>
+                    <td>@h.Timestamp.ToLocalTime().ToString("dd MMM yyyy HH:mm")</td>
+                    <td>@h.PerformedBy</td>
+                    <td>@h.Action</td>
+                    <td>@h.OldValue</td>
+                    <td>@h.NewValue</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    }
+}
+
 <a asp-action="@(isStaff ? "Queue" : "Index")" class="btn btn-secondary mt-3">Back</a>
